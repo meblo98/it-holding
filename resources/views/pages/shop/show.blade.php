@@ -133,6 +133,7 @@
 
             <!-- Bespoke Configurator Wrapper -->
             <div x-data="{ 
+                qty: 1,
                 basePrice: {{ $product->promo_price ?: $product->price }},
                 optionsPrices: {},
                 get totalPrice() {
@@ -184,7 +185,7 @@
                     @endif
 
                     <!-- Personalization / Customization -->
-                    <div class="space-y-2 bg-gray-50/50 p-4 rounded-xl border border-gray-100 mb-6">
+                    <div x-show="qty < 5" x-transition class="space-y-2 bg-gray-50/50 p-4 rounded-xl border border-gray-100 mb-6">
                         <label class="text-xs font-black text-navy-900 uppercase tracking-widest block italic">
                             Personnalisation de la configuration (Optionnel)
                         </label>
@@ -218,7 +219,7 @@
 
                     <div class="flex flex-col gap-4">
                         <div class="flex items-center gap-4">
-                            <div x-data="{ qty: 1 }" class="flex items-center border-2 border-gray-100 rounded-lg p-1 bg-gray-50">
+                            <div class="flex items-center border-2 border-gray-100 rounded-lg p-1 bg-gray-50">
                                 <button type="button" @click="if(qty > 1) qty--" class="w-10 h-10 flex items-center justify-center text-navy-900 hover:bg-white rounded transition-colors">-</button>
                                 <input type="number" name="quantity" x-model="qty" class="w-12 text-center border-none bg-transparent font-bold focus:ring-0 text-navy-900" min="1" {!! !$product->isPreorderable() ? 'max="'.$product->stock.'"' : '' !!}>
                                 <button type="button" @click="if({{ $product->isPreorderable() ? 'true' : 'qty < '.$product->stock }}) qty++" class="w-10 h-10 flex items-center justify-center text-navy-900 hover:bg-white rounded transition-colors">+</button>

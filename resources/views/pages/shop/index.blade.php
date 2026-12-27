@@ -23,8 +23,22 @@
         </div>
     </div>
 
+    <!-- Bandeau d'en-tête -->
+    <section class="relative overflow-hidden bg-navy-900 text-white">
+        <div class="absolute inset-0 opacity-20" style="background: radial-gradient(circle at 85% 20%, #d4a017 0, transparent 45%);"></div>
+        <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14">
+            <p class="text-sm font-semibold text-gold-400">IT Holding Services</p>
+            <h1 class="mt-2 text-3xl sm:text-4xl font-semibold tracking-tight">La boutique informatique</h1>
+            <p class="mt-3 max-w-2xl text-white/70">Ordinateurs, réseau, vidéosurveillance et accessoires : du matériel testé, livré partout au Sénégal.</p>
+            <div class="mt-6 flex flex-wrap gap-3">
+                <a href="{{ route('shop.index', ['blackfriday' => 1]) }}" class="inline-flex items-center rounded-full bg-gold-500 text-navy-900 text-sm font-semibold px-4 py-2 hover:bg-gold-400">Offres Black Friday</a>
+                <a href="{{ route('shop.index', ['sort' => 'newest']) }}" class="inline-flex items-center rounded-full border border-white/30 text-sm font-semibold px-4 py-2 hover:bg-white/10">Nouveautés</a>
+                <a href="{{ route('care.landing') }}" class="inline-flex items-center rounded-full border border-white/30 text-sm font-semibold px-4 py-2 hover:bg-white/10">Garantie &amp; Protection</a>
+            </div>
+        </div>
+    </section>
+
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <h1 class="text-2xl sm:text-3xl font-semibold text-navy-900 tracking-tight mb-6">Boutique</h1>
 
         <div x-data="{ showFilters: false }" class="flex flex-col lg:flex-row gap-8">
 
@@ -52,35 +66,7 @@
                             </a>
                         </li>
                         @foreach ($categories ?? [] as $cat)
-                            @php
-                                $isActiveRoot = request('category_id') == $cat->id;
-                                $childActive = $cat->children->contains('id', (int) request('category_id'));
-                            @endphp
-                            <li x-data="{ open: {{ ($isActiveRoot || $childActive) ? 'true' : 'false' }} }">
-                                <div class="flex items-stretch {{ $isActiveRoot ? 'bg-gold-100' : '' }}">
-                                    <a href="{{ route('shop.index', $keep + ['category_id' => $cat->id]) }}"
-                                       class="flex-1 px-4 py-3 text-base {{ $isActiveRoot ? 'font-semibold text-navy-900' : 'text-navy-800 hover:bg-navy-50' }}">
-                                        {{ $cat->name }}
-                                    </a>
-                                    @if($cat->children->count())
-                                        <button type="button" @click="open = !open" class="px-4 text-navy-600 hover:bg-navy-50" aria-label="Afficher les sous-catégories de {{ $cat->name }}">
-                                            <svg class="w-4 h-4 transition-transform duration-200" :class="{'rotate-180': open}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                                        </button>
-                                    @endif
-                                </div>
-                                @if($cat->children->count())
-                                    <ul x-show="open" x-cloak class="bg-navy-50 py-1">
-                                        @foreach($cat->children as $child)
-                                            <li>
-                                                <a href="{{ route('shop.index', $keep + ['category_id' => $child->id]) }}"
-                                                   class="block pl-8 pr-4 py-2 text-[15px] {{ request('category_id') == $child->id ? 'font-semibold text-navy-900 border-l-4 border-gold-500 pl-7' : 'text-navy-700 hover:text-navy-900' }}">
-                                                    {{ $child->name }}
-                                                </a>
-                                            </li>
-                                        @endforeach
-                                    </ul>
-                                @endif
-                            </li>
+                            @include('pages.shop._category-node', ['node' => $cat, 'level' => 0, 'keep' => $keep])
                         @endforeach
                     </ul>
                 </div>
@@ -239,30 +225,40 @@
                                 : ($rawPath ?: asset('logo.jpeg'));
                             $onPromo = $product->promo_price && $product->promo_price < $product->price;
                         @endphp
-                        <div class="group bg-white border border-navy-100 rounded-lg overflow-hidden flex flex-col">
-                            <a href="{{ route('shop.show', $product->slug) }}" class="relative block bg-navy-50 p-4">
-                                @if($product->isPreorderable())
-                                    <span class="absolute top-2 left-2 z-10 bg-gold-500 text-navy-900 text-xs font-semibold px-2 py-1 rounded">Précommande</span>
-                                @elseif($onPromo)
-                                    <span class="absolute top-2 left-2 z-10 bg-navy-900 text-white text-xs font-semibold px-2 py-1 rounded">Promo</span>
-                                @endif
+                        @php
+                            $discount = $onPromo ? (int) round((($product->price - $product->promo_price) / $product->price) * 100) : 0;
+                            $lowStock = !$product->isPreorderable() && $product->stock > 0 && $product->stock <= 3;
+                        @endphp
+                        <div class="group bg-white border border-navy-100 rounded-xl overflow-hidden flex flex-col shadow-sm hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200">
+                            <a href="{{ route('shop.show', $product->slug) }}" class="relative block bg-gradient-to-b from-navy-50 to-white p-4">
+                                <div class="absolute top-2 left-2 z-10 flex flex-col gap-1 items-start">
+                                    @if($product->isPreorderable())
+                                        <span class="bg-gold-500 text-navy-900 text-xs font-semibold px-2 py-1 rounded-full">Précommande</span>
+                                    @elseif($onPromo)
+                                        <span class="bg-red-600 text-white text-xs font-bold px-2 py-1 rounded-full">-{{ $discount }}%</span>
+                                    @endif
+                                    @if($lowStock)
+                                        <span class="bg-amber-100 text-amber-800 text-xs font-semibold px-2 py-1 rounded-full">Plus que {{ $product->stock }}</span>
+                                    @endif
+                                </div>
                                 @if($product->blackfriday)
-                                    <span class="absolute top-2 right-2 z-10 bg-navy-900 text-gold-400 text-xs font-semibold px-2 py-1 rounded">Black Friday</span>
+                                    <span class="absolute top-2 right-2 z-10 bg-navy-900 text-gold-400 text-xs font-semibold px-2 py-1 rounded-full">Black Friday</span>
                                 @endif
-                                <img src="{{ $imgUrl }}" alt="{{ $product->name }}" class="w-full h-32 sm:h-40 object-contain mix-blend-multiply">
+                                <img src="{{ $imgUrl }}" alt="{{ $product->name }}" loading="lazy" class="w-full h-36 sm:h-44 object-contain mix-blend-multiply group-hover:scale-105 transition-transform duration-300">
                             </a>
 
                             <div class="p-3 sm:p-4 flex flex-col flex-1">
+                                @if($product->category)<p class="text-xs text-navy-400 mb-1">{{ $product->category->name }}</p>@endif
                                 <h3 class="text-[15px] font-medium text-navy-900 line-clamp-2 min-h-[2.75rem] mb-2 leading-snug">
                                     <a href="{{ route('shop.show', $product->slug) }}" class="hover:text-gold-600">{{ $product->name }}</a>
                                 </h3>
 
                                 <div class="mb-3">
                                     @if($onPromo)
-                                        <span class="text-lg font-semibold text-navy-900">{{ number_format($product->promo_price, 0, ',', ' ') }} <span class="text-xs font-medium">CFA</span></span>
+                                        <span class="text-lg font-bold text-navy-900">{{ number_format($product->promo_price, 0, ',', ' ') }} <span class="text-xs font-medium">CFA</span></span>
                                         <span class="block text-sm text-navy-400 line-through">{{ number_format($product->price, 0, ',', ' ') }} CFA</span>
                                     @else
-                                        <span class="text-lg font-semibold text-navy-900">{{ number_format($product->price, 0, ',', ' ') }} <span class="text-xs font-medium">CFA</span></span>
+                                        <span class="text-lg font-bold text-navy-900">{{ number_format($product->price, 0, ',', ' ') }} <span class="text-xs font-medium">CFA</span></span>
                                     @endif
                                     @if($product->isPreorderable() && $product->available_at)
                                         <span class="block text-sm text-gold-700">Disponible le {{ $product->available_at->format('d/m/Y') }}</span>
@@ -272,7 +268,7 @@
                                 <form action="{{ route('shop.addToCart', $product->id) }}" method="POST" class="mt-auto">
                                     @csrf
                                     <input type="hidden" name="quantity" value="1">
-                                    <button type="submit" class="w-full bg-gold-500 text-navy-900 font-semibold py-2.5 rounded-md hover:bg-gold-400 transition-colors text-[15px]">
+                                    <button type="submit" class="w-full bg-gold-500 text-navy-900 font-semibold py-2.5 rounded-lg hover:bg-gold-400 transition-colors text-[15px]">
                                         {{ $product->isPreorderable() ? 'Précommander' : 'Ajouter au panier' }}
                                     </button>
                                 </form>
