@@ -15,6 +15,7 @@ Route::get('/', [PageController::class, 'home'])->name('home');
 Route::get('/about', [PageController::class, 'about'])->name('about');
 Route::get('/care', [PageController::class, 'care'])->name('care.landing');
 Route::view('/securite', 'pages.securite')->name('security.page');
+Route::post('/t', [\App\Http\Controllers\TrackController::class, 'store'])->middleware('throttle:120,1')->name('track.event');
 Route::middleware('auth')->group(function () {
     Route::get('/care/souscrire/{plan}', [\App\Http\Controllers\CareCheckoutController::class, 'show'])->name('care.subscribe');
     Route::post('/care/souscrire/{plan}', [\App\Http\Controllers\CareCheckoutController::class, 'store'])->name('care.subscribe.store')->middleware('throttle:10,1');
@@ -255,6 +256,9 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
         Route::post('sourcing/{sourcing}/relaunch', [\App\Http\Controllers\Admin\SourcingController::class, 'relaunch'])->name('sourcing.relaunch');
         Route::post('sourcing/{sourcing}/location', [\App\Http\Controllers\Admin\SourcingController::class, 'setLocation'])->name('sourcing.location');
         Route::post('sourcing/{sourcing}/cancel', [\App\Http\Controllers\Admin\SourcingController::class, 'cancel'])->name('sourcing.cancel');
+
+        // Statistiques du site (suivi du trafic)
+        Route::get('analytics', [\App\Http\Controllers\Admin\AnalyticsController::class, 'index'])->name('analytics.index');
 
         // Paiements Wave à vérifier
         Route::get('wave-payments', [\App\Http\Controllers\Admin\ManualPaymentAdminController::class, 'index'])->name('wave-payments.index');
