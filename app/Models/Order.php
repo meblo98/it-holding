@@ -41,7 +41,13 @@ class Order extends Model
 
     protected static function booted(): void
     {
-        static::created(fn (Order $order) => self::scheduleSourcing($order->id));
+        static::created(function (Order $order) {
+            self::scheduleSourcing($order->id);
+            \App\Services\Analytics::record('order_placed', [
+                'order_id' => $order->id,
+                'meta'     => ['total' => (float) $order->total_amount, 'method' => $order->payment_method],
+            ]);
+        });
 
         static::updated(function (Order $order) {
             if ($order->wasChanged(['payment_status', 'status'])) {
