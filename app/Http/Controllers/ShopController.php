@@ -43,10 +43,23 @@ class ShopController extends Controller
             $q->where('stock', '>', 0)->orWhereNotNull('available_at');
         });
 
+        // Toutes les catégories (à tous les niveaux) : le filtre inclut les sous-catégories et leurs descendantes.
+        $allCategories = Category::orderBy('name')->get();
+
         if ($request->filled('category_id')) {
-            $category = Category::with('children')->find((int) $request->category_id);
-            if ($category) {
-                $ids = $category->children->pluck('id')->prepend($category->id);
+            $rootId = (int) $request->category_id;
+            if ($allCategories->contains('id', $rootId)) {
+                $ids = [$rootId];
+                $queue = [$rootId];
+                while ($queue) {
+                    $parent = array_shift($queue);
+                    foreach ($allCategories->where('parent_id', $parent) as $child) {
+                        if (!in_array($child->id, $ids, true)) {
+                            $ids[] = $child->id;
+                            $queue[] = $child->id;
+                        }
+                    }
+                }
                 $query->whereIn('category_id', $ids);
             }
         }
@@ -87,21 +100,30 @@ class ShopController extends Controller
 
         $products = $query->with('images', 'category', 'brand')->paginate(12)->withQueryString();
 
-        // filters list — only root categories with their children
-        $categories = Category::with('children')
-            ->whereNull('parent_id')
-            ->whereHas('products', function ($q) {
-                $q->where('active', true)->where(function ($sub) {
-                    $sub->where('stock', '>', 0)->orWhereNotNull('available_at');
-                });
+        // Arbre complet des catégories avec le nombre de produits disponibles (sous-catégories comprises).
+        $availableCounts = Product::where('active', true)
+            ->where(function ($q) {
+                $q->where('stock', '>', 0)->orWhereNotNull('available_at');
             })
-            ->orWhereHas('children.products', function ($q) {
-                $q->where('active', true)->where(function ($sub) {
-                    $sub->where('stock', '>', 0)->orWhereNotNull('available_at');
-                });
-            })
-            ->orderBy('name')
-            ->get();
+            ->selectRaw('category_id, COUNT(*) as n')
+            ->groupBy('category_id')
+            ->pluck('n', 'category_id');
+
+        $byParent = $allCategories->groupBy(fn ($c) => $c->parent_id ?? 0);
+        $build = function ($parentId, $depth = 0) use (&$build, $byParent, $availableCounts) {
+            if ($depth > 6) {
+                return collect();
+            }
+
+            return ($byParent[$parentId] ?? collect())->map(function ($cat) use (&$build, $availableCounts, $depth) {
+                $cat->tree = $build($cat->id, $depth + 1);
+                $cat->shop_count = (int) ($availableCounts[$cat->id] ?? 0) + (int) $cat->tree->sum('shop_count');
+
+                return $cat;
+            })->values();
+        };
+        $categories = $build(0);
+
         $brands = Brand::whereHas('products', function ($q) {
             $q->where('active', true)->where(function ($sub) {
                 $sub->where('stock', '>', 0)->orWhereNotNull('available_at');
@@ -212,6 +234,10 @@ class ShopController extends Controller
 
         // Handle customization text
         $customization = $request->input('customization');
+        // La personnalisation sur mesure n'a pas de sens pour les commandes en volume (5 articles ou plus).
+        if ((int) $quantity >= 5) {
+            $customization = null;
+        }
         if (!empty($customization)) {
             $optionsDetails[] = [
                 'id' => null,
@@ -425,6 +451,11 @@ class ShopController extends Controller
             'delivery_lat' => 'nullable|numeric|between:-90,90',
             'delivery_lng' => 'nullable|numeric|between:-180,180',
         ]);
+
+        // Paiement Wave suspendu (voir config/payments.php) : on bloque avant de créer la commande.
+        if ($validated['payment_method'] === 'wave_manual' && !config('payments.wave.enabled')) {
+            return back()->withInput()->with('error', config('payments.wave.disabled_message'));
+        }
 
         // calculate total with dynamic wholesale pricing recalculation
         $total = 0;
