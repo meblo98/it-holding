@@ -43,9 +43,8 @@
             "availableLanguage": "French"
         },
         "sameAs": [
-            "https://www.facebook.com/itholding",
-            "https://www.linkedin.com/company/itholding",
-            "https://twitter.com/itholding"
+            @if(config('social.facebook'))"{{ config('social.facebook') }}"@if(config('social.instagram')),@endif @endif
+            @if(config('social.instagram'))"{{ config('social.instagram') }}"@endif
         ]
     }
     </script>
@@ -327,6 +326,8 @@
     @include('layouts.footer')
 
     @include('partials.chat_widget')
+
+    @include('partials.whatsapp-button')
 
     @stack('scripts')
 </body>
