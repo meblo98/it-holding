@@ -328,6 +328,7 @@
     @include('partials.chat_widget')
 
     @include('partials.whatsapp-button')
+    @include('partials.tracking')
 
     @stack('scripts')
 </body>
